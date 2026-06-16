@@ -1,0 +1,90 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: S3 event triggers Lambda and copies object to another S3 bucket
+
+Parameters:
+  SourceBucketName:
+    Type: String
+    Description: Source S3 bucket name
+
+  DestinationBucketName:
+    Type: String
+    Description: Destination S3 bucket name
+
+Resources:
+
+  SourceBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref SourceBucketName
+
+  DestinationBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref DestinationBucketName
+
+  CopyObjectLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: s3-copy-lambda-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+
+      Policies:
+        - PolicyName: s3-copy-policy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: "*"
+
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource: !Sub arn:aws:s3:::${SourceBucketName}/*
+
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                Resource: !Sub arn:aws:s3:::${DestinationBucketName}/*
+
+  CopyObjectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: s3-copy-object-function
+      Runtime: python3.12
+      Handler: app.lambda_handler
+      CodeUri: src/
+      Role: !GetAtt CopyObjectLambdaRole.Arn
+      Timeout: 60
+      Environment:
+        Variables:
+          DESTINATION_BUCKET: !Ref DestinationBucketName
+      Events:
+        S3UploadEvent:
+          Type: S3
+          Properties:
+            Bucket: !Ref SourceBucket
+            Events: s3:ObjectCreated:*
+
+Outputs:
+  SourceBucketOutput:
+    Description: Source bucket name
+    Value: !Ref SourceBucket
+
+  DestinationBucketOutput:
+    Description: Destination bucket name
+    Value: !Ref DestinationBucket
+
+  LambdaFunctionOutput:
+    Description: Lambda function name
+    Value: !Ref CopyObjectFunction

@@ -1,0 +1,13 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "assignment1-s3-lambda-copy"
+resolve_s3 = true
+s3_prefix = "assignment1-s3-lambda-copy"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "SourceBucketName=\"assignment1-source-srushty-001\" DestinationBucketName=\"assignment1-destination-srushty-001\""
+image_repositories = []
+
+[default.global.parameters]
+region = "us-east-1"
